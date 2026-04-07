@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Climate Resilience Megacity Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --ink: #0f1720;
+      --card: #ffffff;
+      --accent: #0f766e;
+    }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #eaf4f2 0%, var(--bg) 55%);
+      color: var(--ink);
+    }
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.5rem;
+    }
+    p {
+      margin: 0 0 16px;
+    }
+    .panel {
+      background: var(--card);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(15, 23, 32, 0.08);
+      padding: 12px;
+    }
+    #map {
+      height: 72vh;
+      min-height: 420px;
+      border-radius: 10px;
+    }
+    .legend {
+      margin-top: 10px;
+      font-size: 0.92rem;
+    }
+    .chip {
+      display: inline-block;
+      background: #d1fae5;
+      color: #065f46;
+      border-radius: 999px;
+      padding: 4px 10px;
+      margin-right: 8px;
+    }
+    @media (max-width: 700px) {
+      #map { height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Megacity Climate Resilience Dashboard</h1>
+    <p>Leaflet map from the multipass chunk-coded dataset. Marker size scales with average resilience coding score.</p>
+    <div class="panel">
+      <div id="map"></div>
+      <div class="legend">
+        <span class="chip">Marker radius: average resilience score</span>
+        <span class="chip">Popup: chunks + score</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const map = L.map('map').setView([20, 10], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    fetch('/api/cities')
+      .then(r => r.json())
+      .then(payload => {
+        const cities = payload.cities || [];
+        cities.forEach(c => {
+          const radius = Math.max(5, Math.min(22, c.avg_resilience * 2.5));
+          const marker = L.circleMarker([c.lat, c.lng], {
+            radius,
+            color: '#0f766e',
+            fillColor: '#14b8a6',
+            fillOpacity: 0.55,
+            weight: 1.5
+          }).addTo(map);
+          marker.bindPopup(
+            `<strong>${c.city}</strong><br/>` +
+            `Chunks: ${c.chunks}<br/>` +
+            `Avg resilience score: ${c.avg_resilience}`
+          );
+        });
+      })
+      .catch(err => {
+        console.error('Failed to load city summary', err);
+      });
+  </script>
+</body>
+</html>

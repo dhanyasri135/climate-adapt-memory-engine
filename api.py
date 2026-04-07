@@ -13,6 +13,8 @@ from langchain_openai import OpenAIEmbeddings, ChatOpenAI
 from langchain_chroma import Chroma
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.documents import Document
+from dataset_builder import build_dataset, get_collections_and_counts
+from stats_analysis import analyze_dataset
 
 # ---------- Env ----------
 ROOT = Path(__file__).resolve().parent
@@ -20,7 +22,25 @@ load_dotenv(dotenv_path=ROOT / ".env")
 EMBED_MODEL = os.getenv("EMBED_MODEL", "text-embedding-3-large")
 CHAT_MODEL  = os.getenv("CHAT_MODEL", "gpt-4o")
 DB_DIR = str(ROOT / os.getenv("DB_DIR", "vectorstore"))
-COLLECTION = os.getenv("COLLECTION", "adaptation")
+
+
+def resolve_collection_name() -> str:
+    explicit = os.getenv("COLLECTION", "").strip()
+    if explicit:
+        return explicit
+
+    db_path = ROOT / os.getenv("DB_DIR", "vectorstore")
+    try:
+        counts = get_collections_and_counts(db_path)
+        if counts:
+            return counts[0][0]
+    except Exception:
+        pass
+
+    return "adaptation"
+
+
+COLLECTION = resolve_collection_name()
 
 app = FastAPI(title="Climate Adaptation Memory Engine API", version="0.2.0")
 app.add_middleware(
@@ -74,6 +94,17 @@ class MatrixRequest(BaseModel):
     filters: Optional[Filters] = None
     k: int = Field(12, ge=1, le=100)
     format: str = Field("csv", description="csv or markdown")
+
+
+class DatasetBuildRequest(BaseModel):
+    collection: Optional[str] = None
+    output_path: str = "data_exports/megacity_multipass_dataset.csv"
+    limit: Optional[int] = Field(default=None, ge=1)
+
+
+class StatsRequest(BaseModel):
+    dataset_path: str = "data_exports/megacity_multipass_dataset.csv"
+    top_n: int = Field(25, ge=1, le=200)
 
 # ---------- Helpers ----------
 def chroma_filter(f: Optional[Filters]) -> Optional[Dict[str, Any]]:
@@ -168,8 +199,42 @@ CONTEXT:
     out = llm.invoke(prompt.format_messages(context=ctx, fmt=fmt))
     return {"format": req.format.lower(), "table": out.content}
 
+
+@app.get("/collections")
+def collections():
+    db_path = ROOT / os.getenv("DB_DIR", "vectorstore")
+    counts = get_collections_and_counts(db_path)
+    return {
+        "selected_collection": COLLECTION,
+        "collections": [{"name": name, "documents": count} for name, count in counts],
+    }
+
+
+@app.post("/dataset/build")
+def dataset_build(req: DatasetBuildRequest):
+    db_path = ROOT / os.getenv("DB_DIR", "vectorstore")
+    output_path = ROOT / req.output_path
+    result = build_dataset(
+        db_dir=db_path,
+        output_csv=output_path,
+        collection_name=req.collection,
+        limit=req.limit,
+    )
+    return result
+
+
+@app.post("/stats/analyze")
+def stats_analyze(req: StatsRequest):
+    dataset_path = ROOT / req.dataset_path
+    if not dataset_path.exists():
+        return {
+            "error": "Dataset not found",
+            "hint": "Run /dataset/build first",
+            "dataset_path": str(dataset_path),
+        }
+    return analyze_dataset(dataset_path=dataset_path, top_n=req.top_n)
+
 # Local run:
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("api:app", host="0.0.0.0", port=8000, reload=True)
     uvicorn.run("api:app", host="0.0.0.0", port=8000, reload=True)

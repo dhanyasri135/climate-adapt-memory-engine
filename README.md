@@ -9,6 +9,8 @@ A Retrieval-Augmented Generation (RAG) system for querying and analyzing climate
 - **Interactive Interface**: Streamlit web app with intuitive filters
 - **Protected System**: Automatic prevention of data re-ingestion
 - **RESTful API**: Programmatic access for integration
+- **Multipass Dataset Builder**: Structured coding matrix from chunk-level evidence
+- **Quantitative Analytics**: Chi-square, Cramer's V, and regression analysis
 
 ## 📊 Data Coverage
 
@@ -72,6 +74,34 @@ python api.py
 ```
 - RESTful endpoints for programmatic access
 - JSON responses with context and citations
+- Dataset and analytics routes:
+   - `GET /collections`
+   - `POST /dataset/build`
+   - `POST /stats/analyze`
+
+### Flask + Leaflet Dashboard
+```bash
+python flask_dashboard.py
+```
+
+Opens a Leaflet-based city map at `http://localhost:5050` using the generated multipass dataset.
+
+### Build Multipass Dataset
+```bash
+python build_dataset.py --output data_exports/megacity_multipass_dataset.csv
+```
+
+Creates a chunk-level dataset with your coding taxonomy, including region, plan type, infrastructure, climate risks, natural disasters, financing, climate report flag, and stakeholders.
+
+### Run Quantitative Analysis
+```bash
+python analyze_stats.py --dataset data_exports/megacity_multipass_dataset.csv --top-n 25 --output data_exports/stats_summary.json
+```
+
+Produces:
+- Pairwise Chi-square tests
+- Cramer's V effect sizes
+- Regression model summary over coded policy features
 
 ### Example Queries
 - *"How do cities adapt to sea level rise?"*
@@ -85,10 +115,16 @@ climate-adapt-memory-engine/
 ├── app.py              # Streamlit web interface
 ├── ingest.py           # Data processing and ingestion
 ├── api.py              # RESTful API endpoints
-├── exporter_utils.py   # Data export utilities
+├── flask_dashboard.py  # Flask + Leaflet map dashboard
+├── dataset_builder.py  # Multipass dataset coding pipeline
+├── build_dataset.py    # CLI to generate coded dataset CSV
+├── stats_analysis.py   # Chi-square, Cramer's V, regression
+├── analyze_stats.py    # CLI for quantitative analysis
 ├── requirements.txt    # Python dependencies
 ├── .env               # Environment variables (create this)
 ├── data/              # Source PDF documents
+├── templates/          # Flask dashboard templates
+├── data_exports/       # Generated datasets and analysis outputs
 ├── vectorstore/       # ChromaDB database (auto-generated)
 └── .ingestion_complete # Ingestion lock file
 ```
